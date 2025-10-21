@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Aplikasi Peminjaman Barang Sekolah</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         body {
@@ -49,11 +50,6 @@
                     </div>
                     <button type="submit" class="w-full mt-6 bg-pink-400 text-white font-bold py-3 rounded-lg hover:bg-pink-500 transition duration-300">Masuk</button>
                 </form>
-                 <div class="mt-6 text-sm text-gray-500">
-                    <p>Contoh Akun:</p>
-                    <p>User Siswa/Guru: <strong>siswa</strong> / Pass: <strong>siswa123</strong></p>
-                    <p>User Admin: <strong>admin</strong> / Pass: <strong>admin123</strong></p>
-                </div>
             </div>
         </div>
 
@@ -201,9 +197,13 @@
 
 
     <script>
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', async () => {
+        // ===== KONEKSI SUPABASE =====
+        const SUPABASE_URL = 'https://sslnterpaokaucvslgmh.supabase.co';
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNzbG50ZXJwYW9rYXVjdnNsZ21oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjEwMjgwMzIsImV4cCI6MjA3NjYwNDAzMn0.HxBoD0xPyl5ywzdcojaPLB3m7fSOFN9xqqBKaW02JPI';
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
         // ===== STATE APLIKASI =====
-        // Di aplikasi nyata, data ini akan diambil dari Supabase
         const state = {
             currentUser: null,
             items: [],
@@ -264,38 +264,22 @@
 
         // ===== FUNGSI UTAMA =====
 
-        // Fungsi helper untuk mendapatkan string tanggal & waktu lokal (Format: YYYY-MM-DDTHH:mm:ss)
-        const getLocalISOString = () => {
-            const date = new Date();
-            const offset = date.getTimezoneOffset();
-            const localDate = new
- 
-Date(date.getTime() - (offset * 60 * 1000));
-            return localDate.toISOString().slice(0, 19);
-        };
+        const getLocalISOString = () => new Date().toISOString();
 
-        // Fungsi untuk mengelola data di localStorage
-        const loadData = () => {
-            // Di aplikasi nyata, ini akan jadi `await supabase.from('items').select('*')`
-            const items = localStorage.getItem('school-inventory-items');
-            const loans = localStorage.getItem('school-inventory-loans');
-            state.items = items ? JSON.parse(items) : [];
-            state.loans = loans ? JSON.parse(loans) : [];
+        const loadData = async () => {
+            showNotification("Memuat data dari server...");
+            const { data: items, error: itemsError } = await supabaseClient.from('items').select('*').order('created_at', { ascending: false });
+            const { data: loans, error: loansError } = await supabaseClient.from('loans').select('*').order('created_at', { ascending: false });
 
-            if (state.items.length === 0) {
-                 state.items = [
-                     { id: 1, name: 'Proyektor InFocus', description: 'Model X2, Kecerahan 3000 Lumens', img: 'https://placehold.co/400x300/e2e8f0/4a5568?text=Proyektor', status: 'Tersedia' },
-                     { id: 2, name: 'Kabel HDMI 5 Meter', description: 'Kabel HDMI versi 2.0 High Speed.', img: 'https://placehold.co/400x300/e2e8f0/4a5568?text=Kabel+HDMI', status: 'Tersedia' },
-                     { id: 3, name: 'Speaker Portable', description: 'Speaker Bluetooth dengan mikrofon.', img: 'https://placehold.co/400x300/e2e8f0/4a5568?text=Speaker', status: 'Dipinjam' },
-                 ];
-                 saveData();
+            if (itemsError || loansError) {
+                console.error('Error loading data:', itemsError || loansError);
+                showNotification("Gagal memuat data. Periksa koneksi dan kunci API.");
+                return;
             }
-        };
 
-        const saveData = () => {
-            // Di aplikasi nyata, ini akan jadi `await supabase.from('items').upsert(state.items)`
-            localStorage.setItem('school-inventory-items', JSON.stringify(state.items));
-            localStorage.setItem('school-inventory-loans', JSON.stringify(state.loans));
+            state.items = items;
+            state.loans = loans;
+            notificationModal.classList.add('hidden');
         };
 
         const showView = (viewName) => {
@@ -305,9 +289,12 @@ Date(date.getTime() - (offset * 60 * 1000));
             }
         };
         
-        const showNotification = (message) => {
+        const showNotification = (message, duration = 0) => {
             notificationMessage.textContent = message;
             notificationModal.classList.remove('hidden');
+            if(duration > 0) {
+                setTimeout(() => notificationModal.classList.add('hidden'), duration);
+            }
         };
 
         notificationClose.addEventListener('click', () => {
@@ -346,24 +333,20 @@ Date(date.getTime() - (offset * 60 * 1000));
             
             const findItem = (id) => state.items.find(i => i.id === id);
 
-            if(state.loans.length === 0) {
-                ['pending', 'approved', 'completed'].forEach(key => loanLists[key].innerHTML = '<p class="text-gray-500">Tidak ada data.</p>');
-            }
-
-            [...state.loans].reverse().forEach(loan => {
-                const item = findItem(loan.itemId);
+            state.loans.forEach(loan => {
+                const item = findItem(loan.item_id);
                 if (!item) return;
 
                 const loanCard = document.createElement('div');
                 loanCard.className = 'p-3 border rounded-lg';
                 
                 if (loan.status === 'Pending') {
-                    const proofImageHTML = loan.proofImage ? `<a href="${loan.proofImage}" target="_blank"><img src="${loan.proofImage}" class="w-16 h-16 object-cover rounded-md mt-2 border"></a>` : '<p class="text-xs text-red-500">Tanpa foto bukti</p>';
+                    const proofImageHTML = loan.proof_image_url ? `<a href="${loan.proof_image_url}" target="_blank"><img src="${loan.proof_image_url}" class="w-16 h-16 object-cover rounded-md mt-2 border"></a>` : '<p class="text-xs text-red-500">Tanpa foto bukti</p>';
                     loanCard.innerHTML = `
                         <div class="flex justify-between items-start">
                            <div>
-                                <p><span class="font-bold">${loan.userName}</span> ingin meminjam <span class="font-bold">${item.name}</span></p>
-                                <p class="text-sm text-gray-500">Tanggal: ${new Date(loan.requestDate).toLocaleString('id-ID')}</p>
+                                <p><span class="font-bold">${loan.user_name}</span> ingin meminjam <span class="font-bold">${item.name}</span></p>
+                                <p class="text-sm text-gray-500">Tanggal: ${new Date(loan.request_date).toLocaleString('id-ID')}</p>
                                 <div class="mt-2 flex space-x-2">
                                     <button class="approve-loan-btn bg-green-500 text-white px-3 py-1 rounded text-sm" data-id="${loan.id}">Setujui</button>
                                     <button class="reject-loan-btn bg-red-500 text-white px-3 py-1 rounded text-sm" data-id="${loan.id}">Tolak</button>
@@ -375,8 +358,8 @@ Date(date.getTime() - (offset * 60 * 1000));
                     loanLists.pending.appendChild(loanCard);
                 } else if (loan.status === 'Disetujui') {
                      loanCard.innerHTML = `
-                        <p><span class="font-bold">${item.name}</span> dipinjam oleh <span class="font-bold">${loan.userName}</span></p>
-                        <p class="text-sm text-gray-500">Disetujui: ${new Date(loan.approvalDate).toLocaleString('id-ID')}</p>
+                        <p><span class="font-bold">${item.name}</span> dipinjam oleh <span class="font-bold">${loan.user_name}</span></p>
+                        <p class="text-sm text-gray-500">Disetujui: ${new Date(loan.approval_date).toLocaleString('id-ID')}</p>
                         <div class="mt-2">
                             <button class="return-loan-btn bg-pink-400 text-white px-3 py-1 rounded text-sm" data-id="${loan.id}">Tandai Sudah Kembali</button>
                         </div>
@@ -385,8 +368,8 @@ Date(date.getTime() - (offset * 60 * 1000));
                 } else {
                     const statusColor = loan.status === 'Selesai' ? 'text-green-600' : 'text-red-600';
                     loanCard.innerHTML = `
-                        <p><span class="font-bold">${item.name}</span> - ${loan.userName}</p>
-                        <p class="text-sm text-gray-500">Status: <span class="font-bold ${statusColor}">${loan.status}</span> | Selesai: ${new Date(loan.returnDate).toLocaleString('id-ID')}</p>
+                        <p><span class="font-bold">${item.name}</span> - ${loan.user_name}</p>
+                        <p class="text-sm text-gray-500">Status: <span class="font-bold ${statusColor}">${loan.status}</span> | Selesai: ${new Date(loan.return_date).toLocaleString('id-ID')}</p>
                     `;
                     loanLists.completed.appendChild(loanCard);
                 }
@@ -399,8 +382,8 @@ Date(date.getTime() - (offset * 60 * 1000));
         const renderDailyRecap = (dateString) => {
             recap.dailyResult.innerHTML = '';
             const filteredLoans = state.loans.filter(loan => {
-                const loanMadeOnDate = loan.requestDate.startsWith(dateString);
-                const loanReturnedOnDate = loan.returnDate ? loan.returnDate.startsWith(dateString) : false;
+                const loanMadeOnDate = loan.request_date.startsWith(dateString);
+                const loanReturnedOnDate = loan.return_date ? loan.return_date.startsWith(dateString) : false;
                 return loanMadeOnDate || loanReturnedOnDate;
             });
 
@@ -412,19 +395,19 @@ Date(date.getTime() - (offset * 60 * 1000));
             recap.dailyResult.innerHTML = `<div class="grid grid-cols-3 font-bold border-b pb-2"><span class="col-span-2">Aktivitas</span><span>Waktu</span></div>`;
 
             filteredLoans.forEach(loan => {
-                const item = state.items.find(i => i.id === loan.itemId);
+                const item = state.items.find(i => i.id === loan.item_id);
                 if (!item) return;
 
-                if(loan.requestDate.startsWith(dateString)){
+                if(loan.request_date.startsWith(dateString)){
                      const div = document.createElement('div');
                      div.className = 'p-2 bg-gray-50 rounded-md text-sm grid grid-cols-3 items-center';
-                     div.innerHTML = `<span class="col-span-2"><span class="font-semibold text-yellow-600">[REQUEST]</span> ${loan.userName} meminta ${item.name}</span><span>${new Date(loan.requestDate).toLocaleTimeString('id-ID')}</span>`;
+                     div.innerHTML = `<span class="col-span-2"><span class="font-semibold text-yellow-600">[REQUEST]</span> ${loan.user_name} meminta ${item.name}</span><span>${new Date(loan.request_date).toLocaleTimeString('id-ID')}</span>`;
                      recap.dailyResult.appendChild(div);
                 }
-                if(loan.returnDate && loan.returnDate.startsWith(dateString)){
+                if(loan.return_date && loan.return_date.startsWith(dateString)){
                      const div = document.createElement('div');
                      div.className = 'p-2 bg-gray-50 rounded-md text-sm grid grid-cols-3 items-center';
-                     div.innerHTML = `<span class="col-span-2"><span class="font-semibold text-green-600">[SELESAI]</span> ${item.name} dikembalikan</span><span>${new Date(loan.returnDate).toLocaleTimeString('id-ID')}</span>`;
+                     div.innerHTML = `<span class="col-span-2"><span class="font-semibold text-green-600">[SELESAI]</span> ${item.name} dikembalikan</span><span>${new Date(loan.return_date).toLocaleTimeString('id-ID')}</span>`;
                      recap.dailyResult.appendChild(div);
                 }
             });
@@ -434,7 +417,7 @@ Date(date.getTime() - (offset * 60 * 1000));
             recap.monthlyResult.innerHTML = '';
             recap.monthlySummary.innerHTML = '';
             
-            const filteredLoans = state.loans.filter(loan => loan.requestDate.startsWith(monthString));
+            const filteredLoans = state.loans.filter(loan => loan.request_date.startsWith(monthString));
             
             if (filteredLoans.length === 0) {
                 recap.monthlyResult.innerHTML = '<p class="text-gray-500">Tidak ada aktivitas pada bulan ini.</p>';
@@ -442,10 +425,10 @@ Date(date.getTime() - (offset * 60 * 1000));
             }
 
             const totalRequests = filteredLoans.length;
-            const totalCompleted = filteredLoans.filter(l => l.status === 'Selesai' && l.returnDate && l.returnDate.startsWith(monthString)).length;
+            const totalCompleted = filteredLoans.filter(l => l.status === 'Selesai' && l.return_date && l.return_date.startsWith(monthString)).length;
             
             const itemCounts = filteredLoans.reduce((acc, loan) => {
-                const itemName = state.items.find(i => i.id === loan.itemId)?.name || 'N/A';
+                const itemName = state.items.find(i => i.id === loan.item_id)?.name || 'N/A';
                 acc[itemName] = (acc[itemName] || 0) + 1;
                 return acc;
             }, {});
@@ -462,11 +445,11 @@ Date(date.getTime() - (offset * 60 * 1000));
             `;
             
             filteredLoans.forEach(loan => {
-                const item = state.items.find(i => i.id === loan.itemId);
+                const item = state.items.find(i => i.id === loan.item_id);
                 if (!item) return;
                 const div = document.createElement('div');
                 div.className = 'p-2 bg-gray-50 rounded-md text-sm flex justify-between';
-                div.innerHTML = `<span>${item.name} oleh <strong>${loan.userName}</strong></span><span>${new Date(loan.requestDate).toLocaleDateString('id-ID')}</span>`;
+                div.innerHTML = `<span>${item.name} oleh <strong>${loan.user_name}</strong></span><span>${new Date(loan.request_date).toLocaleDateString('id-ID')}</span>`;
                 recap.monthlyResult.appendChild(div);
             });
         };
@@ -495,7 +478,7 @@ Date(date.getTime() - (offset * 60 * 1000));
         
         const renderStudentHistory = () => {
             studentLoanHistory.innerHTML = '';
-            const myLoans = state.loans.filter(loan => loan.userName === state.currentUser.name).reverse();
+            const myLoans = state.loans.filter(loan => loan.user_name === state.currentUser.name);
             if(myLoans.length === 0) {
                  studentLoanHistory.innerHTML = `<p class="text-gray-500">Anda belum pernah meminjam barang.</p>`;
                  return;
@@ -503,7 +486,7 @@ Date(date.getTime() - (offset * 60 * 1000));
             const historyList = document.createElement('ul');
             historyList.className = 'space-y-2';
             myLoans.forEach(loan => {
-                const item = state.items.find(i => i.id === loan.itemId);
+                const item = state.items.find(i => i.id === loan.item_id);
                 if(!item) return;
                 const statusMap = {
                     'Pending': { text: 'Menunggu Persetujuan', color: 'text-yellow-600'},
@@ -515,7 +498,7 @@ Date(date.getTime() - (offset * 60 * 1000));
                 const listItem = document.createElement('li');
                 listItem.className = 'flex justify-between items-center text-sm p-2 bg-gray-50 rounded-md';
                 listItem.innerHTML = `
-                    <span><span class="font-semibold">${item.name}</span> - ${new Date(loan.requestDate).toLocaleDateString('id-ID')}</span>
+                    <span><span class="font-semibold">${item.name}</span> - ${new Date(loan.request_date).toLocaleDateString('id-ID')}</span>
                     <span class="font-bold ${status.color}">${status.text}</span>
                 `;
                 historyList.appendChild(listItem);
@@ -528,6 +511,7 @@ Date(date.getTime() - (offset * 60 * 1000));
                 if(state.currentUser.role === 'admin') {
                     renderAdminItems();
                     renderAdminLoans();
+                    setInitialRecapDates();
                 }
                 if(state.currentUser.role === 'siswa_guru') {
                     renderStudentCatalog();
@@ -538,7 +522,7 @@ Date(date.getTime() - (offset * 60 * 1000));
 
         // ===== EVENT LISTENERS =====
         
-        loginForm.addEventListener('submit', (e) => {
+        loginForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             const role = roleSelect.value;
             const username = document.getElementById('username').value;
@@ -551,13 +535,13 @@ Date(date.getTime() - (offset * 60 * 1000));
 
             if (USERS[username] && USERS[username].pass === password && USERS[username].role === role) {
                 state.currentUser = { role: role, name: username };
+                await loadData();
+                renderAll();
                 if (role === 'admin') {
                     showView('admin');
-                    renderAll();
                 } else {
                     welcomeStudent.textContent = `Selamat datang, ${state.currentUser.name}!`;
                     showView('student');
-                    renderAll();
                 }
             } else {
                  showNotification('Username, password, atau peran salah!');
@@ -582,7 +566,7 @@ Date(date.getTime() - (offset * 60 * 1000));
             });
         });
 
-        itemForm.addEventListener('submit', (e) => {
+        itemForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             const id = document.getElementById('item-id').value;
             const name = document.getElementById('item-name').value;
@@ -590,15 +574,15 @@ Date(date.getTime() - (offset * 60 * 1000));
             const img = document.getElementById('item-img').value;
 
             if (id) {
-                const item = state.items.find(i => i.id == id);
-                Object.assign(item, { name, description, img });
-                showNotification('Barang berhasil diperbarui.');
+                const { error } = await supabaseClient.from('items').update({ name, description, img }).eq('id', id);
+                if(error) { showNotification('Gagal memperbarui barang.'); console.error(error); return; }
+                showNotification('Barang berhasil diperbarui.', 2000);
             } else {
-                const newId = state.items.length > 0 ? Math.max(...state.items.map(i => i.id)) + 1 : 1;
-                state.items.push({ id: newId, name, description, img, status: 'Tersedia' });
-                showNotification('Barang baru berhasil ditambahkan.');
+                const { error } = await supabaseClient.from('items').insert([{ name, description, img, status: 'Tersedia' }]);
+                 if(error) { showNotification('Gagal menambah barang.'); console.error(error); return; }
+                showNotification('Barang baru berhasil ditambahkan.', 2000);
             }
-            saveData();
+            await loadData();
             renderAdminItems();
             itemForm.reset();
             document.getElementById('item-id').value = '';
@@ -609,7 +593,7 @@ Date(date.getTime() - (offset * 60 * 1000));
              document.getElementById('item-id').value = '';
         });
 
-        adminItemList.addEventListener('click', (e) => {
+        adminItemList.addEventListener('click', async (e) => {
             const id = e.target.dataset.id;
             if (e.target.classList.contains('edit-btn')) {
                 const item = state.items.find(i => i.id == id);
@@ -621,38 +605,52 @@ Date(date.getTime() - (offset * 60 * 1000));
             }
             if (e.target.classList.contains('delete-btn')) {
                 if (confirm('Apakah Anda yakin ingin menghapus barang ini?')) {
-                    state.items = state.items.filter(i => i.id != id);
-                    saveData();
+                    const { error } = await supabaseClient.from('items').delete().eq('id', id);
+                    if(error) { showNotification('Gagal menghapus barang.'); console.error(error); return; }
+                    await loadData();
                     renderAdminItems();
-                    showNotification('Barang berhasil dihapus.');
+                    showNotification('Barang berhasil dihapus.', 2000);
                 }
             }
         });
 
-        contents.peminjaman.addEventListener('click', (e) => {
+        contents.peminjaman.addEventListener('click', async (e) => {
              const id = e.target.dataset.id;
              if (!id) return;
              
              const loan = state.loans.find(l => l.id == id);
-             const item = state.items.find(i => i.id == loan.itemId);
+             const item = state.items.find(i => i.id == loan.item_id);
+
+             let loanUpdate = {};
+             let itemUpdate = null;
+             let notificationText = '';
 
              if (e.target.classList.contains('approve-loan-btn')) {
-                 loan.status = 'Disetujui';
-                 loan.approvalDate = getLocalISOString();
-                 item.status = 'Dipinjam';
-                 showNotification('Permintaan disetujui.');
+                 loanUpdate = { status: 'Disetujui', approval_date: getLocalISOString() };
+                 itemUpdate = { status: 'Dipinjam' };
+                 notificationText = 'Permintaan disetujui.';
              } else if (e.target.classList.contains('reject-loan-btn')) {
-                 loan.status = 'Ditolak';
-                 loan.returnDate = getLocalISOString();
-                 showNotification('Permintaan ditolak.');
+                 loanUpdate = { status: 'Ditolak', return_date: getLocalISOString() };
+                 notificationText = 'Permintaan ditolak.';
              } else if (e.target.classList.contains('return-loan-btn')) {
-                 loan.status = 'Selesai';
-                 loan.returnDate = getLocalISOString();
-                 item.status = 'Tersedia';
-                 showNotification('Barang ditandai sudah kembali.');
+                 loanUpdate = { status: 'Selesai', return_date: getLocalISOString() };
+                 itemUpdate = { status: 'Tersedia' };
+                 notificationText = 'Barang ditandai sudah kembali.';
+             } else {
+                 return;
              }
-             saveData();
+             
+             const { error: loanError } = await supabaseClient.from('loans').update(loanUpdate).eq('id', id);
+             if (loanError) { showNotification('Gagal memperbarui status pinjaman.'); console.error(loanError); return; }
+
+             if(itemUpdate) {
+                const { error: itemError } = await supabaseClient.from('items').update(itemUpdate).eq('id', item.id);
+                if (itemError) { showNotification('Gagal memperbarui status barang.'); console.error(itemError); return; }
+             }
+
+             await loadData();
              renderAll();
+             showNotification(notificationText, 2000);
         });
         
         recap.dailyDate.addEventListener('change', (e) => renderDailyRecap(e.target.value));
@@ -687,45 +685,74 @@ Date(date.getTime() - (offset * 60 * 1000));
             }
         });
         
-        borrowForm.addEventListener('submit', (e) => {
+        borrowForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             const itemId = document.getElementById('borrow-item-id').value;
-            const existingLoan = state.loans.find(l => l.userName === state.currentUser.name && l.itemId == itemId && (l.status === 'Pending' || l.status === 'Disetujui'));
+            const file = photoInput.files[0];
+
+            if (!file) {
+                showNotification('Harap unggah foto bukti.');
+                return;
+            }
+
+            const existingLoan = state.loans.find(l => l.user_name === state.currentUser.name && l.item_id == itemId && (l.status === 'Pending' || l.status === 'Disetujui'));
 
             if(existingLoan) {
                 showNotification('Anda sudah meminta atau sedang meminjam barang ini.');
                 return;
             }
 
-            const newLoanId = state.loans.length > 0 ? Math.max(...state.loans.map(l => l.id)) + 1 : 1;
+            showNotification('Mengunggah foto dan mengirim permintaan...');
+
+            // 1. Upload foto ke Supabase Storage
+            const filePath = `public/${state.currentUser.name}-${Date.now()}-${file.name}`;
+            const { data: uploadData, error: uploadError } = await supabaseClient.storage.from('proofs').upload(filePath, file);
+
+            if(uploadError){
+                showNotification('Gagal mengunggah foto.');
+                console.error(uploadError);
+                return;
+            }
+            
+            // 2. Dapatkan URL publik dari foto yang diunggah
+            const { data: { publicUrl } } = supabaseClient.storage.from('proofs').getPublicUrl(filePath);
+
+            // 3. Simpan data peminjaman ke tabel 'loans'
             const newLoan = {
-                id: newLoanId,
-                itemId: parseInt(itemId),
-                userName: state.currentUser.name,
-                requestDate: getLocalISOString(),
+                item_id: parseInt(itemId),
+                user_name: state.currentUser.name,
+                request_date: getLocalISOString(),
                 status: 'Pending',
-                proofImage: photoPreview.src // Simpan gambar sebagai base64
+                proof_image_url: publicUrl 
             };
-            state.loans.push(newLoan);
-            saveData();
+            
+            const { error: insertError } = await supabaseClient.from('loans').insert([newLoan]);
+
+            if (insertError) {
+                 showNotification('Gagal mengirim permintaan.');
+                 console.error(insertError);
+                 return;
+            }
+
+            await loadData();
             renderStudentHistory();
-            showNotification('Permintaan peminjaman Anda telah dikirim.');
+            showNotification('Permintaan peminjaman Anda telah dikirim.', 2000);
             cancelBorrowBtn.click();
         });
         
         
         const setInitialRecapDates = () => {
             const today = new Date().toISOString();
-            recap.dailyDate.value = today.split('T')[0];
-            recap.monthlyMonth.value = today.substring(0, 7);
-            renderDailyRecap(recap.dailyDate.value);
-            renderMonthlyRecap(recap.monthlyMonth.value);
+            const datePart = today.split('T')[0];
+            const monthPart = today.substring(0, 7);
+            if (recap.dailyDate.value !== datePart) recap.dailyDate.value = datePart;
+            if (recap.monthlyMonth.value !== monthPart) recap.monthlyMonth.value = monthPart;
+            renderDailyRecap(datePart);
+            renderMonthlyRecap(monthPart);
         };
 
         // ===== INISIALISASI APLIKASI =====
-        loadData();
         showView('login');
-        setInitialRecapDates();
 
     });
     </script>
