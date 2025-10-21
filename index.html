@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Peminjaman Barang Sekolah</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .view {
+            display: none;
+        }
+        .view.active {
+            display: block;
+        }
+        /* Animasi sederhana untuk transisi */
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <div id="app" class="max-w-4xl mx-auto p-4 md:p-6">
+
+        <!-- ===== HALAMAN LOGIN ===== -->
+        <div id="login-view" class="view active fade-in">
+            <div class="bg-pink-50 p-8 rounded-xl shadow-lg text-center">
+                <h1 class="text-3xl font-bold text-pink-400 mb-2">Peminjaman Barang Sekolah</h1>
+                <p class="text-gray-500 mb-8">Silakan masuk untuk melanjutkan</p>
+                <form id="login-form">
+                    <div class="mb-4">
+                        <label for="role" class="block text-left font-medium mb-2">Masuk sebagai:</label>
+                        <select id="role" class="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-400">
+                            <option value="siswa_guru">Siswa / Guru</option>
+                            <option value="admin">Admin / Petugas</option>
+                        </select>
+                    </div>
+                    <div class="space-y-4">
+                         <input type="text" id="username" placeholder="Username" class="w-full p-3 border border-gray-300 rounded-lg" required>
+                         <input type="password" id="password" placeholder="Password" class="w-full p-3 border border-gray-300 rounded-lg" required>
+                    </div>
+                    <button type="submit" class="w-full mt-6 bg-pink-400 text-white font-bold py-3 rounded-lg hover:bg-pink-500 transition duration-300">Masuk</button>
+                </form>
+                 <div class="mt-6 text-sm text-gray-500">
+                    <p>Contoh Akun:</p>
+                    <p>User Siswa/Guru: <strong>siswa</strong> / Pass: <strong>siswa123</strong></p>
+                    <p>User Admin: <strong>admin</strong> / Pass: <strong>admin123</strong></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== HALAMAN SISWA/GURU ===== -->
+        <div id="student-view" class="view fade-in">
+            <header class="bg-pink-50 p-4 rounded-xl shadow-lg mb-6 flex justify-between items-center">
+                <div>
+                    <h1 class="text-2xl font-bold text-pink-400">Katalog Barang</h1>
+                    <p id="welcome-student" class="text-gray-600"></p>
+                </div>
+                <button id="logout-btn-student" class="bg-red-500 text-white font-semibold px-4 py-2 rounded-lg hover:bg-red-600">Keluar</button>
+            </header>
+            
+            <div class="mb-6">
+                 <h2 class="text-xl font-bold mb-4">Riwayat Peminjaman Saya</h2>
+                 <div id="student-loan-history" class="bg-pink-50 p-4 rounded-xl shadow-md">
+                     <!-- Riwayat akan dimuat di sini -->
+                 </div>
+            </div>
+
+            <h2 class="text-xl font-bold mb-4">Barang Tersedia</h2>
+            <div id="item-catalog" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Daftar barang akan dimuat di sini -->
+            </div>
+        </div>
+
+        <!-- ===== HALAMAN ADMIN ===== -->
+        <div id="admin-view" class="view fade-in">
+             <header class="bg-pink-50 p-4 rounded-xl shadow-lg mb-6 flex justify-between items-center">
+                <div>
+                    <h1 class="text-2xl font-bold text-pink-400">Dashboard Admin</h1>
+                    <p class="text-gray-600">Selamat datang, Admin!</p>
+                </div>
+                <button id="logout-btn-admin" class="bg-red-500 text-white font-semibold px-4 py-2 rounded-lg hover:bg-red-600">Keluar</button>
+            </header>
+            
+            <!-- Tabs Navigasi Admin -->
+            <div class="mb-4 border-b border-gray-200">
+                <nav class="flex space-x-4" aria-label="Tabs">
+                    <button id="tab-barang" class="tab-btn text-pink-400 border-b-2 border-pink-400 px-3 py-2 font-medium">Manajemen Barang</button>
+                    <button id="tab-peminjaman" class="tab-btn text-gray-500 hover:text-gray-700 px-3 py-2 font-medium">Daftar Peminjaman</button>
+                    <button id="tab-rekapan" class="tab-btn text-gray-500 hover:text-gray-700 px-3 py-2 font-medium">Rekapan</button>
+                </nav>
+            </div>
+
+            <!-- Konten Tab Admin -->
+            <div id="admin-content">
+                <!-- Tab Manajemen Barang -->
+                <div id="content-barang" class="admin-tab-content">
+                    <div class="bg-pink-50 p-6 rounded-xl shadow-md">
+                        <h2 class="text-xl font-bold mb-4">Tambah atau Edit Barang</h2>
+                        <form id="item-form" class="space-y-4">
+                            <input type="hidden" id="item-id">
+                            <input type="text" id="item-name" placeholder="Nama Barang" class="w-full p-3 border rounded-lg" required>
+                            <textarea id="item-desc" placeholder="Deskripsi Singkat" class="w-full p-3 border rounded-lg" rows="2" required></textarea>
+                            <input type="text" id="item-img" placeholder="URL Gambar (opsional)" class="w-full p-3 border rounded-lg">
+                            <div class="flex space-x-2">
+                                <button type="submit" class="w-full bg-green-500 text-white font-bold py-2 rounded-lg hover:bg-green-600">Simpan Barang</button>
+                                <button type="button" id="clear-form-btn" class="w-full bg-gray-400 text-white font-bold py-2 rounded-lg hover:bg-gray-500">Batal</button>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="bg-pink-50 p-6 mt-6 rounded-xl shadow-md">
+                         <h2 class="text-xl font-bold mb-4">Daftar Semua Barang</h2>
+                         <div id="admin-item-list" class="space-y-3">
+                             <!-- Daftar barang admin dimuat di sini -->
+                         </div>
+                    </div>
+                </div>
+
+                <!-- Tab Daftar Peminjaman -->
+                <div id="content-peminjaman" class="admin-tab-content hidden">
+                    <div class="bg-pink-50 p-6 rounded-xl shadow-md mb-6">
+                        <h2 class="text-xl font-bold text-yellow-600 mb-4">Permintaan Baru</h2>
+                        <div id="pending-loans" class="space-y-3"></div>
+                    </div>
+                     <div class="bg-pink-50 p-6 rounded-xl shadow-md mb-6">
+                        <h2 class="text-xl font-bold text-pink-400 mb-4">Sedang Dipinjam</h2>
+                        <div id="approved-loans" class="space-y-3"></div>
+                    </div>
+                     <div class="bg-pink-50 p-6 rounded-xl shadow-md">
+                        <h2 class="text-xl font-bold text-green-600 mb-4">Riwayat Selesai</h2>
+                        <div id="completed-loans" class="space-y-3"></div>
+                    </div>
+                </div>
+
+                <!-- Tab Rekapan -->
+                <div id="content-rekapan" class="admin-tab-content hidden">
+                    <div class="bg-pink-50 p-6 rounded-xl shadow-md mb-6">
+                        <h2 class="text-xl font-bold mb-4">Rekapan Harian</h2>
+                        <div class="mb-4">
+                            <label for="daily-recap-date" class="block text-sm font-medium text-gray-700">Pilih Tanggal:</label>
+                            <input type="date" id="daily-recap-date" class="mt-1 block w-full md:w-1/2 p-2 border border-gray-300 rounded-md shadow-sm">
+                        </div>
+                        <div id="daily-recap-result" class="space-y-2">
+                            <p class="text-gray-500">Pilih tanggal untuk melihat rekapan harian.</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-pink-50 p-6 rounded-xl shadow-md">
+                        <h2 class="text-xl font-bold mb-4">Rekapan Bulanan</h2>
+                        <div class="mb-4">
+                            <label for="monthly-recap-month" class="block text-sm font-medium text-gray-700">Pilih Bulan:</label>
+                            <input type="month" id="monthly-recap-month" class="mt-1 block w-full md:w-1/2 p-2 border border-gray-300 rounded-md shadow-sm">
+                        </div>
+                        <div id="monthly-recap-summary" class="mb-4 grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                            <!-- Summary akan dimuat di sini -->
+                        </div>
+                        <div id="monthly-recap-result" class="space-y-2">
+                             <p class="text-gray-500">Pilih bulan untuk melihat rekapan bulanan.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Notifikasi -->
+    <div id="notification-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-pink-50 p-6 rounded-lg shadow-xl max-w-sm text-center">
+            <p id="notification-message" class="text-lg mb-4"></p>
+            <button id="notification-close" class="bg-pink-400 text-white px-6 py-2 rounded-lg hover:bg-pink-500">Tutup</button>
+        </div>
+    </div>
+    
+    <!-- Modal Peminjaman dengan Foto -->
+    <div id="borrow-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-pink-50 p-6 rounded-lg shadow-xl max-w-md w-full">
+            <h2 class="text-2xl font-bold mb-4">Form Peminjaman</h2>
+            <div id="borrow-item-detail" class="mb-4"></div>
+            <form id="borrow-form">
+                <input type="hidden" id="borrow-item-id">
+                <div class="mb-4">
+                    <label for="proof-photo" class="block font-medium mb-2">Upload Bukti Foto (Selfie dengan barang):</label>
+                    <input type="file" id="proof-photo" class="w-full p-2 border rounded-lg" accept="image/*" required>
+                    <img id="photo-preview" class="hidden mt-2 w-32 h-32 object-cover rounded-lg"/>
+                </div>
+                <div class="flex justify-end space-x-2">
+                    <button type="button" id="cancel-borrow-btn" class="bg-gray-400 text-white px-4 py-2 rounded-lg">Batal</button>
+                    <button type="submit" class="bg-pink-400 text-white px-4 py-2 rounded-lg hover:bg-pink-500">Ajukan Pinjaman</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        // ===== STATE APLIKASI =====
+        // Di aplikasi nyata, data ini akan diambil dari Supabase
+        const state = {
+            currentUser: null,
+            items: [],
+            loans: []
+        };
+
+        // ===== ELEMEN DOM =====
+        const views = {
+            login: document.getElementById('login-view'),
+            student: document.getElementById('student-view'),
+            admin: document.getElementById('admin-view'),
+        };
+        const loginForm = document.getElementById('login-form');
+        const roleSelect = document.getElementById('role');
+        const logoutButtons = [document.getElementById('logout-btn-student'), document.getElementById('logout-btn-admin')];
+        
+        // Elemen Admin
+        const itemForm = document.getElementById('item-form');
+        const adminItemList = document.getElementById('admin-item-list');
+        const clearFormBtn = document.getElementById('clear-form-btn');
+        const tabs = {
+            barang: document.getElementById('tab-barang'),
+            peminjaman: document.getElementById('tab-peminjaman'),
+            rekapan: document.getElementById('tab-rekapan')
+        };
+        const contents = {
+            barang: document.getElementById('content-barang'),
+            peminjaman: document.getElementById('content-peminjaman'),
+            rekapan: document.getElementById('content-rekapan')
+        };
+        const loanLists = {
+            pending: document.getElementById('pending-loans'),
+            approved: document.getElementById('approved-loans'),
+            completed: document.getElementById('completed-loans')
+        };
+        const recap = {
+            dailyDate: document.getElementById('daily-recap-date'),
+            dailyResult: document.getElementById('daily-recap-result'),
+            monthlyMonth: document.getElementById('monthly-recap-month'),
+            monthlySummary: document.getElementById('monthly-recap-summary'),
+            monthlyResult: document.getElementById('monthly-recap-result')
+        };
+        
+        // Elemen Siswa/Guru
+        const welcomeStudent = document.getElementById('welcome-student');
+        const itemCatalog = document.getElementById('item-catalog');
+        const studentLoanHistory = document.getElementById('student-loan-history');
+        
+        // Elemen Modal
+        const notificationModal = document.getElementById('notification-modal');
+        const notificationMessage = document.getElementById('notification-message');
+        const notificationClose = document.getElementById('notification-close');
+        const borrowModal = document.getElementById('borrow-modal');
+        const borrowForm = document.getElementById('borrow-form');
+        const cancelBorrowBtn = document.getElementById('cancel-borrow-btn');
+        const photoInput = document.getElementById('proof-photo');
+        const photoPreview = document.getElementById('photo-preview');
+
+        // ===== FUNGSI UTAMA =====
+
+        // Fungsi helper untuk mendapatkan string tanggal & waktu lokal (Format: YYYY-MM-DDTHH:mm:ss)
+        const getLocalISOString = () => {
+            const date = new Date();
+            const offset = date.getTimezoneOffset();
+            const localDate = new
+ 
+Date(date.getTime() - (offset * 60 * 1000));
+            return localDate.toISOString().slice(0, 19);
+        };
+
+        // Fungsi untuk mengelola data di localStorage
+        const loadData = () => {
+            // Di aplikasi nyata, ini akan jadi `await supabase.from('items').select('*')`
+            const items = localStorage.getItem('school-inventory-items');
+            const loans = localStorage.getItem('school-inventory-loans');
+            state.items = items ? JSON.parse(items) : [];
+            state.loans = loans ? JSON.parse(loans) : [];
+
+            if (state.items.length === 0) {
+                 state.items = [
+                     { id: 1, name: 'Proyektor InFocus', description: 'Model X2, Kecerahan 3000 Lumens', img: 'https://placehold.co/400x300/e2e8f0/4a5568?text=Proyektor', status: 'Tersedia' },
+                     { id: 2, name: 'Kabel HDMI 5 Meter', description: 'Kabel HDMI versi 2.0 High Speed.', img: 'https://placehold.co/400x300/e2e8f0/4a5568?text=Kabel+HDMI', status: 'Tersedia' },
+                     { id: 3, name: 'Speaker Portable', description: 'Speaker Bluetooth dengan mikrofon.', img: 'https://placehold.co/400x300/e2e8f0/4a5568?text=Speaker', status: 'Dipinjam' },
+                 ];
+                 saveData();
+            }
+        };
+
+        const saveData = () => {
+            // Di aplikasi nyata, ini akan jadi `await supabase.from('items').upsert(state.items)`
+            localStorage.setItem('school-inventory-items', JSON.stringify(state.items));
+            localStorage.setItem('school-inventory-loans', JSON.stringify(state.loans));
+        };
+
+        const showView = (viewName) => {
+            Object.values(views).forEach(view => view.classList.remove('active'));
+            if (views[viewName]) {
+                views[viewName].classList.add('active');
+            }
+        };
+        
+        const showNotification = (message) => {
+            notificationMessage.textContent = message;
+            notificationModal.classList.remove('hidden');
+        };
+
+        notificationClose.addEventListener('click', () => {
+            notificationModal.classList.add('hidden');
+        });
+
+        // ===== FUNGSI RENDER =====
+
+        const renderAdminItems = () => {
+            adminItemList.innerHTML = '';
+            if (state.items.length === 0) {
+                adminItemList.innerHTML = `<p class="text-gray-500">Belum ada barang. Silakan tambahkan.</p>`;
+                return;
+            }
+            state.items.forEach(item => {
+                const itemDiv = document.createElement('div');
+                itemDiv.className = `p-3 border rounded-lg flex justify-between items-center ${item.status === 'Dipinjam' ? 'bg-gray-50' : ''}`;
+                itemDiv.innerHTML = `
+                    <div>
+                        <p class="font-bold">${item.name} <span class="text-sm font-normal text-white px-2 py-0.5 rounded-full ${item.status === 'Tersedia' ? 'bg-green-500' : 'bg-yellow-500'}">${item.status}</span></p>
+                        <p class="text-sm text-gray-500">${item.description}</p>
+                    </div>
+                    <div class="flex space-x-2">
+                        <button class="edit-btn bg-pink-100 text-pink-500 px-3 py-1 rounded hover:bg-pink-200" data-id="${item.id}">Edit</button>
+                        <button class="delete-btn bg-red-100 text-red-700 px-3 py-1 rounded hover:bg-red-200" data-id="${item.id}">Hapus</button>
+                    </div>
+                `;
+                adminItemList.appendChild(itemDiv);
+            });
+        };
+
+        const renderAdminLoans = () => {
+            loanLists.pending.innerHTML = '';
+            loanLists.approved.innerHTML = '';
+            loanLists.completed.innerHTML = '';
+            
+            const findItem = (id) => state.items.find(i => i.id === id);
+
+            if(state.loans.length === 0) {
+                ['pending', 'approved', 'completed'].forEach(key => loanLists[key].innerHTML = '<p class="text-gray-500">Tidak ada data.</p>');
+            }
+
+            [...state.loans].reverse().forEach(loan => {
+                const item = findItem(loan.itemId);
+                if (!item) return;
+
+                const loanCard = document.createElement('div');
+                loanCard.className = 'p-3 border rounded-lg';
+                
+                if (loan.status === 'Pending') {
+                    const proofImageHTML = loan.proofImage ? `<a href="${loan.proofImage}" target="_blank"><img src="${loan.proofImage}" class="w-16 h-16 object-cover rounded-md mt-2 border"></a>` : '<p class="text-xs text-red-500">Tanpa foto bukti</p>';
+                    loanCard.innerHTML = `
+                        <div class="flex justify-between items-start">
+                           <div>
+                                <p><span class="font-bold">${loan.userName}</span> ingin meminjam <span class="font-bold">${item.name}</span></p>
+                                <p class="text-sm text-gray-500">Tanggal: ${new Date(loan.requestDate).toLocaleString('id-ID')}</p>
+                                <div class="mt-2 flex space-x-2">
+                                    <button class="approve-loan-btn bg-green-500 text-white px-3 py-1 rounded text-sm" data-id="${loan.id}">Setujui</button>
+                                    <button class="reject-loan-btn bg-red-500 text-white px-3 py-1 rounded text-sm" data-id="${loan.id}">Tolak</button>
+                                </div>
+                           </div>
+                           ${proofImageHTML}
+                        </div>
+                    `;
+                    loanLists.pending.appendChild(loanCard);
+                } else if (loan.status === 'Disetujui') {
+                     loanCard.innerHTML = `
+                        <p><span class="font-bold">${item.name}</span> dipinjam oleh <span class="font-bold">${loan.userName}</span></p>
+                        <p class="text-sm text-gray-500">Disetujui: ${new Date(loan.approvalDate).toLocaleString('id-ID')}</p>
+                        <div class="mt-2">
+                            <button class="return-loan-btn bg-pink-400 text-white px-3 py-1 rounded text-sm" data-id="${loan.id}">Tandai Sudah Kembali</button>
+                        </div>
+                    `;
+                    loanLists.approved.appendChild(loanCard);
+                } else {
+                    const statusColor = loan.status === 'Selesai' ? 'text-green-600' : 'text-red-600';
+                    loanCard.innerHTML = `
+                        <p><span class="font-bold">${item.name}</span> - ${loan.userName}</p>
+                        <p class="text-sm text-gray-500">Status: <span class="font-bold ${statusColor}">${loan.status}</span> | Selesai: ${new Date(loan.returnDate).toLocaleString('id-ID')}</p>
+                    `;
+                    loanLists.completed.appendChild(loanCard);
+                }
+            });
+            if(loanLists.pending.innerHTML === '') loanLists.pending.innerHTML = '<p class="text-gray-500">Tidak ada permintaan baru.</p>';
+            if(loanLists.approved.innerHTML === '') loanLists.approved.innerHTML = '<p class="text-gray-500">Tidak ada barang yang sedang dipinjam.</p>';
+            if(loanLists.completed.innerHTML === '') loanLists.completed.innerHTML = '<p class="text-gray-500">Belum ada riwayat.</p>';
+        };
+        
+        const renderDailyRecap = (dateString) => {
+            recap.dailyResult.innerHTML = '';
+            const filteredLoans = state.loans.filter(loan => {
+                const loanMadeOnDate = loan.requestDate.startsWith(dateString);
+                const loanReturnedOnDate = loan.returnDate ? loan.returnDate.startsWith(dateString) : false;
+                return loanMadeOnDate || loanReturnedOnDate;
+            });
+
+            if (filteredLoans.length === 0) {
+                recap.dailyResult.innerHTML = '<p class="text-gray-500">Tidak ada aktivitas pada tanggal ini.</p>';
+                return;
+            }
+            
+            recap.dailyResult.innerHTML = `<div class="grid grid-cols-3 font-bold border-b pb-2"><span class="col-span-2">Aktivitas</span><span>Waktu</span></div>`;
+
+            filteredLoans.forEach(loan => {
+                const item = state.items.find(i => i.id === loan.itemId);
+                if (!item) return;
+
+                if(loan.requestDate.startsWith(dateString)){
+                     const div = document.createElement('div');
+                     div.className = 'p-2 bg-gray-50 rounded-md text-sm grid grid-cols-3 items-center';
+                     div.innerHTML = `<span class="col-span-2"><span class="font-semibold text-yellow-600">[REQUEST]</span> ${loan.userName} meminta ${item.name}</span><span>${new Date(loan.requestDate).toLocaleTimeString('id-ID')}</span>`;
+                     recap.dailyResult.appendChild(div);
+                }
+                if(loan.returnDate && loan.returnDate.startsWith(dateString)){
+                     const div = document.createElement('div');
+                     div.className = 'p-2 bg-gray-50 rounded-md text-sm grid grid-cols-3 items-center';
+                     div.innerHTML = `<span class="col-span-2"><span class="font-semibold text-green-600">[SELESAI]</span> ${item.name} dikembalikan</span><span>${new Date(loan.returnDate).toLocaleTimeString('id-ID')}</span>`;
+                     recap.dailyResult.appendChild(div);
+                }
+            });
+        };
+
+        const renderMonthlyRecap = (monthString) => { 
+            recap.monthlyResult.innerHTML = '';
+            recap.monthlySummary.innerHTML = '';
+            
+            const filteredLoans = state.loans.filter(loan => loan.requestDate.startsWith(monthString));
+            
+            if (filteredLoans.length === 0) {
+                recap.monthlyResult.innerHTML = '<p class="text-gray-500">Tidak ada aktivitas pada bulan ini.</p>';
+                return;
+            }
+
+            const totalRequests = filteredLoans.length;
+            const totalCompleted = filteredLoans.filter(l => l.status === 'Selesai' && l.returnDate && l.returnDate.startsWith(monthString)).length;
+            
+            const itemCounts = filteredLoans.reduce((acc, loan) => {
+                const itemName = state.items.find(i => i.id === loan.itemId)?.name || 'N/A';
+                acc[itemName] = (acc[itemName] || 0) + 1;
+                return acc;
+            }, {});
+
+            let mostBorrowedItem = 'N/A';
+            if(Object.keys(itemCounts).length > 0) {
+                mostBorrowedItem = Object.keys(itemCounts).reduce((a, b) => itemCounts[a] > itemCounts[b] ? a : b);
+            }
+
+            recap.monthlySummary.innerHTML = `
+                <div class="p-2 bg-pink-50 rounded-lg"><p class="text-2xl font-bold">${totalRequests}</p><p class="text-sm text-gray-600">Total Pinjam</p></div>
+                <div class="p-2 bg-green-50 rounded-lg"><p class="text-2xl font-bold">${totalCompleted}</p><p class="text-sm text-gray-600">Total Kembali</p></div>
+                <div class="p-2 bg-yellow-50 rounded-lg col-span-2"><p class="text-lg font-bold">${mostBorrowedItem}</p><p class="text-sm text-gray-600">Paling Populer</p></div>
+            `;
+            
+            filteredLoans.forEach(loan => {
+                const item = state.items.find(i => i.id === loan.itemId);
+                if (!item) return;
+                const div = document.createElement('div');
+                div.className = 'p-2 bg-gray-50 rounded-md text-sm flex justify-between';
+                div.innerHTML = `<span>${item.name} oleh <strong>${loan.userName}</strong></span><span>${new Date(loan.requestDate).toLocaleDateString('id-ID')}</span>`;
+                recap.monthlyResult.appendChild(div);
+            });
+        };
+
+        const renderStudentCatalog = () => {
+            itemCatalog.innerHTML = '';
+            const availableItems = state.items.filter(item => item.status === 'Tersedia');
+            if (availableItems.length === 0) {
+                 itemCatalog.innerHTML = `<p class="text-gray-500 col-span-full">Saat ini tidak ada barang yang tersedia untuk dipinjam.</p>`;
+                 return;
+            }
+            availableItems.forEach(item => {
+                const itemCard = document.createElement('div');
+                itemCard.className = 'bg-pink-50 rounded-xl shadow-md overflow-hidden';
+                itemCard.innerHTML = `
+                    <img class="h-48 w-full object-cover" src="${item.img || 'https://placehold.co/400x300/e2e8f0/4a5568?text=Gambar'}" alt="${item.name}">
+                    <div class="p-4">
+                        <h3 class="font-bold text-lg">${item.name}</h3>
+                        <p class="text-gray-600 text-sm mb-4">${item.description}</p>
+                        <button class="borrow-btn w-full bg-pink-400 text-white font-bold py-2 rounded-lg hover:bg-pink-500" data-id="${item.id}">Pinjam Barang Ini</button>
+                    </div>
+                `;
+                itemCatalog.appendChild(itemCard);
+            });
+        };
+        
+        const renderStudentHistory = () => {
+            studentLoanHistory.innerHTML = '';
+            const myLoans = state.loans.filter(loan => loan.userName === state.currentUser.name).reverse();
+            if(myLoans.length === 0) {
+                 studentLoanHistory.innerHTML = `<p class="text-gray-500">Anda belum pernah meminjam barang.</p>`;
+                 return;
+            }
+            const historyList = document.createElement('ul');
+            historyList.className = 'space-y-2';
+            myLoans.forEach(loan => {
+                const item = state.items.find(i => i.id === loan.itemId);
+                if(!item) return;
+                const statusMap = {
+                    'Pending': { text: 'Menunggu Persetujuan', color: 'text-yellow-600'},
+                    'Disetujui': { text: 'Sedang Dipinjam', color: 'text-pink-400'},
+                    'Selesai': { text: 'Sudah Dikembalikan', color: 'text-green-600'},
+                    'Ditolak': { text: 'Permintaan Ditolak', color: 'text-red-600'},
+                };
+                const status = statusMap[loan.status];
+                const listItem = document.createElement('li');
+                listItem.className = 'flex justify-between items-center text-sm p-2 bg-gray-50 rounded-md';
+                listItem.innerHTML = `
+                    <span><span class="font-semibold">${item.name}</span> - ${new Date(loan.requestDate).toLocaleDateString('id-ID')}</span>
+                    <span class="font-bold ${status.color}">${status.text}</span>
+                `;
+                historyList.appendChild(listItem);
+            });
+            studentLoanHistory.appendChild(historyList);
+        };
+
+        const renderAll = () => {
+            if (state.currentUser) {
+                if(state.currentUser.role === 'admin') {
+                    renderAdminItems();
+                    renderAdminLoans();
+                }
+                if(state.currentUser.role === 'siswa_guru') {
+                    renderStudentCatalog();
+                    renderStudentHistory();
+                }
+            }
+        };
+
+        // ===== EVENT LISTENERS =====
+        
+        loginForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const role = roleSelect.value;
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            
+            const USERS = {
+                admin: { pass: 'admin123', role: 'admin' },
+                siswa: { pass: 'siswa123', role: 'siswa_guru' }
+            };
+
+            if (USERS[username] && USERS[username].pass === password && USERS[username].role === role) {
+                state.currentUser = { role: role, name: username };
+                if (role === 'admin') {
+                    showView('admin');
+                    renderAll();
+                } else {
+                    welcomeStudent.textContent = `Selamat datang, ${state.currentUser.name}!`;
+                    showView('student');
+                    renderAll();
+                }
+            } else {
+                 showNotification('Username, password, atau peran salah!');
+            }
+            loginForm.reset();
+        });
+
+        logoutButtons.forEach(btn => btn.addEventListener('click', () => {
+            state.currentUser = null;
+            showView('login');
+        }));
+
+        Object.keys(tabs).forEach(tabKey => {
+            tabs[tabKey].addEventListener('click', () => {
+                Object.values(tabs).forEach(t => {
+                    t.classList.remove('text-pink-400', 'border-b-2', 'border-pink-400');
+                    t.classList.add('text-gray-500');
+                });
+                Object.values(contents).forEach(c => c.classList.add('hidden'));
+                tabs[tabKey].classList.add('text-pink-400', 'border-b-2', 'border-pink-400');
+                contents[tabKey].classList.remove('hidden');
+            });
+        });
+
+        itemForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const id = document.getElementById('item-id').value;
+            const name = document.getElementById('item-name').value;
+            const description = document.getElementById('item-desc').value;
+            const img = document.getElementById('item-img').value;
+
+            if (id) {
+                const item = state.items.find(i => i.id == id);
+                Object.assign(item, { name, description, img });
+                showNotification('Barang berhasil diperbarui.');
+            } else {
+                const newId = state.items.length > 0 ? Math.max(...state.items.map(i => i.id)) + 1 : 1;
+                state.items.push({ id: newId, name, description, img, status: 'Tersedia' });
+                showNotification('Barang baru berhasil ditambahkan.');
+            }
+            saveData();
+            renderAdminItems();
+            itemForm.reset();
+            document.getElementById('item-id').value = '';
+        });
+        
+        clearFormBtn.addEventListener('click', () => {
+             itemForm.reset();
+             document.getElementById('item-id').value = '';
+        });
+
+        adminItemList.addEventListener('click', (e) => {
+            const id = e.target.dataset.id;
+            if (e.target.classList.contains('edit-btn')) {
+                const item = state.items.find(i => i.id == id);
+                document.getElementById('item-id').value = item.id;
+                document.getElementById('item-name').value = item.name;
+                document.getElementById('item-desc').value = item.description;
+                document.getElementById('item-img').value = item.img;
+                window.scrollTo(0, 0);
+            }
+            if (e.target.classList.contains('delete-btn')) {
+                if (confirm('Apakah Anda yakin ingin menghapus barang ini?')) {
+                    state.items = state.items.filter(i => i.id != id);
+                    saveData();
+                    renderAdminItems();
+                    showNotification('Barang berhasil dihapus.');
+                }
+            }
+        });
+
+        contents.peminjaman.addEventListener('click', (e) => {
+             const id = e.target.dataset.id;
+             if (!id) return;
+             
+             const loan = state.loans.find(l => l.id == id);
+             const item = state.items.find(i => i.id == loan.itemId);
+
+             if (e.target.classList.contains('approve-loan-btn')) {
+                 loan.status = 'Disetujui';
+                 loan.approvalDate = getLocalISOString();
+                 item.status = 'Dipinjam';
+                 showNotification('Permintaan disetujui.');
+             } else if (e.target.classList.contains('reject-loan-btn')) {
+                 loan.status = 'Ditolak';
+                 loan.returnDate = getLocalISOString();
+                 showNotification('Permintaan ditolak.');
+             } else if (e.target.classList.contains('return-loan-btn')) {
+                 loan.status = 'Selesai';
+                 loan.returnDate = getLocalISOString();
+                 item.status = 'Tersedia';
+                 showNotification('Barang ditandai sudah kembali.');
+             }
+             saveData();
+             renderAll();
+        });
+        
+        recap.dailyDate.addEventListener('change', (e) => renderDailyRecap(e.target.value));
+        recap.monthlyMonth.addEventListener('change', (e) => renderMonthlyRecap(e.target.value));
+
+        itemCatalog.addEventListener('click', (e) => {
+            if (e.target.classList.contains('borrow-btn')) {
+                const itemId = e.target.dataset.id;
+                const item = state.items.find(i => i.id == itemId);
+                
+                document.getElementById('borrow-item-id').value = itemId;
+                document.getElementById('borrow-item-detail').innerHTML = `<p>Anda akan meminjam: <strong class="text-lg">${item.name}</strong></p>`;
+                borrowModal.classList.remove('hidden');
+            }
+        });
+
+        cancelBorrowBtn.addEventListener('click', () => {
+            borrowForm.reset();
+            photoPreview.classList.add('hidden');
+            borrowModal.classList.add('hidden');
+        });
+        
+        photoInput.addEventListener('change', () => {
+            const file = photoInput.files[0];
+            if(file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    photoPreview.src = e.target.result;
+                    photoPreview.classList.remove('hidden');
+                }
+                reader.readAsDataURL(file);
+            }
+        });
+        
+        borrowForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const itemId = document.getElementById('borrow-item-id').value;
+            const existingLoan = state.loans.find(l => l.userName === state.currentUser.name && l.itemId == itemId && (l.status === 'Pending' || l.status === 'Disetujui'));
+
+            if(existingLoan) {
+                showNotification('Anda sudah meminta atau sedang meminjam barang ini.');
+                return;
+            }
+
+            const newLoanId = state.loans.length > 0 ? Math.max(...state.loans.map(l => l.id)) + 1 : 1;
+            const newLoan = {
+                id: newLoanId,
+                itemId: parseInt(itemId),
+                userName: state.currentUser.name,
+                requestDate: getLocalISOString(),
+                status: 'Pending',
+                proofImage: photoPreview.src // Simpan gambar sebagai base64
+            };
+            state.loans.push(newLoan);
+            saveData();
+            renderStudentHistory();
+            showNotification('Permintaan peminjaman Anda telah dikirim.');
+            cancelBorrowBtn.click();
+        });
+        
+        
+        const setInitialRecapDates = () => {
+            const today = new Date().toISOString();
+            recap.dailyDate.value = today.split('T')[0];
+            recap.monthlyMonth.value = today.substring(0, 7);
+            renderDailyRecap(recap.dailyDate.value);
+            renderMonthlyRecap(recap.monthlyMonth.value);
+        };
+
+        // ===== INISIALISASI APLIKASI =====
+        loadData();
+        showView('login');
+        setInitialRecapDates();
+
+    });
+    </script>
+</body>
+</html>
